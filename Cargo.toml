@@ -1,0 +1,23 @@
+[package]
+name = "dinero-web-miner"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Opt-in, regtest-only Dinero SV2 browser client"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bech32 = "0.11.1"
+dinero-sv2-common = { git = "https://github.com/DineroLabs/dinero-sv2.git", rev = "dcf251d0bc0858dd73b38a7e1e1d578437e392ee" }
+dinero-sv2-codec = { git = "https://github.com/DineroLabs/dinero-sv2.git", rev = "dcf251d0bc0858dd73b38a7e1e1d578437e392ee" }
+getrandom = { version = "0.2.17", features = ["js"] }
+snow = "0.9.6"
+wasm-bindgen = "=0.2.117"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

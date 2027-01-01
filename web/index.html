@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser miner · Dinero Labs</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" width="35" height="35" aria-hidden="true" fill="none" stroke="#ff993d" stroke-linejoin="round" stroke-linecap="round">
+        <path stroke-width="5.4" d="M12 8H20C29 8 36 15 36 24S29 40 20 40H12Z"/>
+        <path stroke-width="3" d="M19.5 2.5V45.5M25.5 2.5V45.5"/>
+      </svg>
+      Dinero Labs
+    </div>
+    <a href="https://github.com/DineroLabs/dinero-web-miner" target="_blank" rel="noopener noreferrer">Source code <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Browser miner</h1><span class="test">Local test network</span>
+  </div>
+  <p class="lead">Try mining for 60 seconds. This private test chain pays no real DIN.</p>
+  <div class="columns">
+    <section class="card setup" aria-label="Mining settings">
+      <div class="row">
+        <label for="address">Reward address</label>
+        <button type="button" id="sample" disabled>Use test address</button>
+      </div>
+      <textarea rows="2" id="address" autocomplete="off" autocapitalize="none" spellcheck="false"
+        maxlength="96" placeholder="rdin1p…" aria-describedby="hint"></textarea>
+      <p id="hint" class="small" role="status">Checking local pool…</p>
+      <fieldset id="effort">
+        <legend>CPU use <span>One worker</span></legend>
+        <div class="levels">
+          <label><input type="radio" name="effort" value="0.25" checked><span>Light <b>~25%</b></span></label>
+          <label><input type="radio" name="effort" value="0.5"><span>Balanced <b>~50%</b></span></label>
+        </div>
+      </fieldset>
+      <label class="consent">
+        <input id="consent" type="checkbox" autocomplete="off" disabled>
+        <span>I have permission to mine on this device. Mining uses electricity and can increase heat and battery drain.</span>
+      </label>
+      <button id="toggle" type="button" disabled>Start test mining</button>
+      <p class="small note" id="note">Switching tabs stops mining. Restart manually.</p>
+    </section>
+
+    <section class="card dashboard" aria-label="Session statistics">
+      <div class="row">
+        <span class="status" id="status" role="status">Idle</span>
+        <span class="clock"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8.4"/><path d="M10 4.5V10l3.5 2"/></svg><span id="time">01:00</span></span>
+      </div>
+      <h2>Hashrate · 5s average</h2>
+      <div class="rate"><span id="speed">0</span> <span id="unit">H/s</span></div>
+      <div class="chart">
+        <svg role="img" aria-label="Hashrate over the last 30 seconds" viewBox="0 0 420 98" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffac5c" stop-opacity=".34"/>
+              <stop offset="1" stop-color="#ffac5c" stop-opacity=".01"/>
+            </linearGradient>
+          </defs>
+          <path id="area" fill="url(#amber)"/>
+          <path id="curve" fill="none" stroke="#ffab55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span id="empty">Waiting for work</span>
+      </div>
+      <div class="row axis"><span>30s ago</span><span>Now</span></div>
+      <div class="stats">
+        <div><h3>Accepted</h3><span id="accepted">0</span></div>
+        <div><h3>Rejected</h3><span id="rejected">0</span></div>
+        <div><h3>Block job</h3><span id="job">—</span></div>
+      </div>
+      <div class="receipt">
+        <h3>Latest test payment to this address</h3>
+        <p id="receipt" aria-live="polite">No block payment observed</p>
+      </div>
+    </section>
+  </div>
+  <section class="lower">
+    <h2>How rewards work</h2>
+    <p>A share records work. A payment requires a pool block that includes your address. This test pool keeps 10% and splits the rest by recent work. Only the top 20 contributors qualify, with a minimum output of 0.0001 test DIN.</p>
+    <details>
+      <summary>Can I use my wallet?</summary>
+      <p>Use the disposable test address above. You can check a Standard <code>din1p…</code> address from DineroDPI locally, but this miner only runs with <code>rdin1p…</code> test addresses. Never enter recovery words or private keys.</p>
+    </details>
+    <details>
+      <summary>What happens when I stop?</summary>
+      <p>Stop ends the worker and its pool connection. Leaving this tab, closing the page or losing the connection also ends the session. A share already submitted might still be counted. The CPU settings target a fraction of one worker’s time. Actual use varies by device.</p>
+    </details>
+  </section>
+</main>
+</body>
+</html>

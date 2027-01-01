@@ -1,0 +1,9 @@
+/target/
+/output/
+/node_modules/
+/web/pkg/
+.playwright-cli/
+.env
+.env.*
+*.log
+.DS_Store

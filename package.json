@@ -1,0 +1,19 @@
+{
+  "name": "dinero-web-miner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "cargo build --locked --target wasm32-unknown-unknown --release && wasm-bindgen --target web --out-dir web/pkg target/wasm32-unknown-unknown/release/dinero_web_miner.wasm",
+    "test": "cargo test --locked && node --test tests/*.test.mjs",
+    "start": "node scripts/lab.mjs",
+    "test:regtest": "node tests/regtest.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}
