@@ -1,4 +1,6 @@
-import { defaultWorkers } from './defaults.js';
+import { defaultWorkers, desktop } from './defaults.js';
+import { BACKGROUND_MINUTES, FOREGROUND_MINUTES, countdown, durationMs, remainingMs,
+  requiresFocus, startLimit } from './limits.js';
 import { openSession } from './session.js';
 import init, { address_kind, destination } from './pkg/dinero_web_miner.js';
 
@@ -11,6 +13,44 @@ let pool;
 let active;
 let previousAddress;
 const threads = el('threads');
+const duration = el('duration');
+const homeTitle = document.title;
+const allowBackground = desktop(navigator);
+const lengthLabel = minutes => minutes === 60 ? '1 hour' : minutes + ' min';
+
+if (allowBackground) {
+  for (const minutes of BACKGROUND_MINUTES) {
+    duration.add(new Option('Background · ' + lengthLabel(minutes), String(minutes)));
+  }
+  el('session-settings').hidden = false;
+}
+
+function selectedMinutes() {
+  return allowBackground ? Number(duration.value) : FOREGROUND_MINUTES;
+}
+
+function explainSession() {
+  const minutes = selectedMinutes();
+  const background = minutes !== FOREGROUND_MINUTES;
+  el('permission').textContent = background
+    ? 'I have permission to mine on this device in the background for up to ' + lengthLabel(minutes) + '.'
+    : 'I have permission to mine on this device.';
+  el('session-info').textContent = background
+    ? 'Time starts when you press Start. Your browser may slow or suspend mining.'
+    : 'Choose Background to keep mining when you switch tabs.';
+  toggle.textContent = background ? 'Start background mining' : 'Start test mining';
+  el('note').textContent = background
+    ? 'Keep this tab open. Switch back to stop mining.'
+    : 'Leaving this tab stops mining. Restart manually.';
+}
+
+duration.addEventListener('change', () => {
+  if (active) return;
+  consent.checked = false;
+  explainSession();
+  clearStats();
+  validate();
+});
 threads.value = String(defaultWorkers(navigator));
 threads.addEventListener('change', () => {
   consent.checked = false;
@@ -58,7 +98,7 @@ function clearStats() {
   el('receipt').classList.remove('paid');
   el('accepted').textContent = el('rejected').textContent = '0';
   el('job').textContent = '—';
-  el('time').textContent = '01:00';
+  el('time').textContent = countdown(durationMs(selectedMinutes()));
   setRate(0);
   draw([]);
   status('Idle');
@@ -77,7 +117,10 @@ sample.addEventListener('click', () => {
   address.value = pool.sample;
   changed();
 });
-consent.addEventListener('change', validate);
+consent.addEventListener('change', () => {
+  if (consent.checked && !active) el('time').textContent = countdown(durationMs(selectedMinutes()));
+  validate();
+});
 el('effort').addEventListener('change', () => {
   consent.checked = false;
   validate();
@@ -86,7 +129,7 @@ el('effort').addEventListener('change', () => {
 function stop(reason) {
   const run = active;
   if (!run) return;
-  if (reason === 'Complete') el('time').textContent = '00:00';
+  el('time').textContent = '00:00';
   active = null;
   clearInterval(run.clock);
   run.session?.close();
@@ -94,10 +137,12 @@ function stop(reason) {
   status(reason);
   setRate(0);
   el('job').textContent = '—';
-  el('effort').disabled = threads.disabled = address.readOnly = sample.disabled = false;
+  el('effort').disabled = threads.disabled = duration.disabled = address.readOnly = sample.disabled = false;
   consent.checked = false;
   toggle.classList.remove('running');
-  toggle.textContent = 'Start test mining';
+  duration.value = String(FOREGROUND_MINUTES);
+  document.title = homeTitle;
+  explainSession();
   el('note').textContent = 'Session ended. Check permission again to restart.';
   validate();
 }
@@ -129,15 +174,20 @@ async function observe(run) {
   }
 }
 
+function showTime(run, remaining) {
+  const label = countdown(remaining);
+  if (label === run.label) return;
+  run.label = label;
+  el('time').textContent = label;
+  document.title = 'Mining · ' + label + ' left · Dinero';
+}
+
 function pulse(run) {
   if (active !== run) return;
-  if (document.hidden || !document.hasFocus()) return stop('Paused');
-  const remaining = Math.ceil((run.until - Date.now()) / 1000);
-  if (remaining <= 0 || performance.now() >= run.end) {
-    el('time').textContent = '00:00';
-    return stop('Complete');
-  }
-  if (remaining < 60) el('time').textContent = '00:' + String(remaining).padStart(2, '0');
+  const remaining = remainingMs(run.limit);
+  if (!remaining) return stop('Complete');
+  if (requiresFocus(run.limit) && (document.hidden || !document.hasFocus())) return stop('Paused');
+  showTime(run, remaining);
   run.session.pulse();
   if (active !== run) return;
   const now = performance.now();
@@ -151,7 +201,7 @@ function pulse(run) {
     if (run.rates.length > 31) run.rates.shift();
     draw(run.rates);
     setRate(rate);
-    if (run.firstHeight && run.accepted) observe(run);
+    if (!document.hidden && run.firstHeight && run.accepted) observe(run);
   }
 }
 
@@ -163,19 +213,21 @@ function start() {
   const duty = Number(document.querySelector('input[name=effort]:checked').value);
   const script = hex(destination(to));
   const count = Number(threads.value);
-  const run = active = { script, until: Date.now() + 60_000, end: performance.now() + 60_000,
+  const limit = startLimit(selectedMinutes());
+  const run = active = { script, limit,
     at: performance.now(), attempts: 0, accepted: 0, rates: [0],
     samples: [{ at: performance.now(), count: 0 }] };
   address.value = previousAddress = to;
   clearStats();
   status('Connecting', 'wait');
-  el('effort').disabled = threads.disabled = address.readOnly = sample.disabled = consent.disabled = true;
+  showTime(run, remainingMs(limit));
+  el('effort').disabled = threads.disabled = duration.disabled = address.readOnly = sample.disabled = consent.disabled = true;
   toggle.classList.add('running');
   toggle.textContent = 'Stop mining';
-  el('note').textContent = 'Mining stops when this tab loses focus.';
-  run.session = openSession({address:to, duty, count, pin:pool.pin, until:run.until}, data => {
+  el('note').textContent = requiresFocus(limit) ? 'Mining stops when this tab loses focus.'
+    : 'Background mining is on. Closing this tab ends the session.';
+  run.session = openSession({address:to, duty, count, pin:pool.pin, limit}, data => {
     if (run !== active) return;
-    if (document.hidden || !document.hasFocus()) return stop('Paused');
     run.attempts = data.attempts;
     run.accepted = data.accepted;
     if (data.ready && !run.firstHeight) run.firstHeight = data.height;
@@ -196,13 +248,21 @@ toggle.addEventListener('click', event => {
     hint('Worker unavailable. Check the browser and local pool.', 'bad');
   }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) stop('Paused'); });
-window.addEventListener('blur', () => stop('Paused'));
+function focusChanged() {
+  if (active) pulse(active);
+}
+document.addEventListener('visibilitychange', focusChanged);
+window.addEventListener('blur', () => {
+  if (active && requiresFocus(active.limit)) stop('Paused');
+});
+window.addEventListener('focus', focusChanged);
 window.addEventListener('pagehide', () => stop('Paused'));
 document.addEventListener('freeze', () => stop('Paused'));
 
 async function setup() {
   consent.checked = false;
+  duration.value = String(FOREGROUND_MINUTES);
+  explainSession();
   if (location.hostname !== '127.0.0.1' || window.self !== window.top) throw Error();
   const [response] = await Promise.all([fetch('/session'), init()]);
   if (!response.ok) throw Error();

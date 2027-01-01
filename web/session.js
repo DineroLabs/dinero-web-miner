@@ -1,9 +1,13 @@
+import { desktop } from './defaults.js';
+import { protocolFor, remainingMs, requiresFocus } from './limits.js';
 import { Miner } from './pkg/dinero_web_miner.js';
 
 // One server identity, reward script, connection and share sequence per tab.
 // Workers get disjoint nonces. A late result cannot cross a job boundary.
-export function openSession({address, pin, duty, count, until}, sample, stop) {
-  if (location.hostname !== '127.0.0.1' || ![1,2].includes(count) ||
+export function openSession({address, pin, duty, count, limit}, sample, stop) {
+  const protocol = protocolFor(limit.minutes);
+  if ((!requiresFocus(limit) && !desktop(navigator)) || !remainingMs(limit) ||
+      document.hidden || !document.hasFocus() || location.hostname !== '127.0.0.1' || ![1,2].includes(count) ||
       ![0.25,0.5].includes(duty) || !/^[0-9a-f]{64}$/.test(pin)) throw Error();
   const client = new Miner(address, Uint8Array.from(pin.match(/../g), s => parseInt(s, 16)));
   const workers = [];
@@ -25,15 +29,15 @@ export function openSession({address, pin, duty, count, until}, sample, stop) {
 
   function live() {
     if (closed) return false;
-    if (document.hidden || !document.hasFocus()) stop('Paused');
-    else if (Date.now() >= until) stop('Complete');
+    if (!remainingMs(limit)) stop('Complete');
+    else if (requiresFocus(limit) && (document.hidden || !document.hasFocus())) stop('Paused');
     else if (performance.now() - lastPacket > 12_000 ||
              (pendingAt && performance.now() - pendingAt > 10_000)) stop('Pool timed out');
     return !closed;
   }
 
   function pulse() {
-    if (live()) for (const worker of workers) worker.postMessage({ type: 'visible' });
+    if (live()) for (const worker of workers) worker.postMessage({ type: 'pulse' });
   }
 
   function send(data) {
@@ -84,12 +88,14 @@ export function openSession({address, pin, duty, count, until}, sample, stop) {
       workers.push(worker);
       worker.onmessage = ({data}) => receive(index,data);
       worker.onerror = worker.onmessageerror = () => { if (!closed) stop('Worker stopped'); };
-      worker.postMessage({type:'start', index, count, until, duty});
+      worker.postMessage({type:'start', index, count, limit, duty});
     }
-    socket = new WebSocket('ws://' + location.host + '/sv2');
+    const endpoint = 'ws://' + location.host + '/sv2';
+    socket = protocol ? new WebSocket(endpoint, protocol) : new WebSocket(endpoint);
     socket.binaryType = 'arraybuffer';
     socket.onopen = () => {
       if (!live()) return;
+      if (socket.protocol !== (protocol || '')) return stop('Session limit refused');
       try { send(client.hello()); } catch { stop('Handshake failed'); }
     };
     socket.onmessage = event => {
@@ -103,7 +109,9 @@ export function openSession({address, pin, duty, count, until}, sample, stop) {
         assign();
       } catch { stop('Pool message refused'); }
     };
-    socket.onclose = socket.onerror = () => { if (!closed) stop('Disconnected'); };
+    socket.onclose = socket.onerror = () => {
+      if (!closed) stop(remainingMs(limit) ? 'Disconnected' : 'Complete');
+    };
     return { pulse, close };
   } catch (error) {
     close();

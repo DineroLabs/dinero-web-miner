@@ -10,6 +10,7 @@ process.umask(0o077);
 const files = new Map([
   ['/', 'text/html; charset=utf-8'], ['/style.css', 'text/css'],
   ['/dinero.svg', 'image/svg+xml'],
+  ['/limits.js', 'text/javascript'],
   ['/defaults.js', 'text/javascript'], ['/session.js', 'text/javascript'],
   ['/app.js', 'text/javascript'], ['/worker.js', 'text/javascript'],
   ['/pkg/dinero_web_miner.js', 'text/javascript'],

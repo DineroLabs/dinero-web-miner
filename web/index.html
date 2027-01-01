@@ -22,7 +22,7 @@
   <div class="intro">
     <h1>Browser miner</h1><span class="test">Local test network</span>
   </div>
-  <p class="lead">Try mining for 60 seconds. This private test chain pays no real DIN.</p>
+  <p class="lead">Try pool mining on a local test chain. No real DIN is paid.</p>
   <div class="columns">
     <section class="card setup" aria-label="Mining settings">
       <div class="row">
@@ -46,9 +46,18 @@
           <label><input type="radio" name="effort" value="0.5"><span>Balanced <b>~50%</b></span></label>
         </div>
       </fieldset>
+      <div id="session-settings" hidden>
+        <div class="row session-row">
+          <label for="duration">Session</label>
+          <select id="duration" autocomplete="off" aria-describedby="session-info">
+            <option value="1">Foreground only · 1 min</option>
+          </select>
+        </div>
+        <p id="session-info" class="small">Choose Background to keep mining when you switch tabs.</p>
+      </div>
       <label class="consent">
         <input id="consent" type="checkbox" autocomplete="off" disabled>
-        <span>I have permission to mine on this device. Mining uses electricity and can increase heat and battery drain.</span>
+        <span><span id="permission">I have permission to mine on this device.</span> Mining uses electricity and can increase heat and battery drain.</span>
       </label>
       <button id="toggle" type="button" disabled>Start test mining</button>
       <p class="small note" id="note">Switching tabs stops mining. Restart manually.</p>
@@ -94,8 +103,12 @@
       <p>Use the disposable test address above. You can check a Standard <code>din1p…</code> address from DineroDPI locally, but this miner only runs with <code>rdin1p…</code> test addresses. Never enter recovery words or private keys.</p>
     </details>
     <details>
+      <summary>Can I switch tabs?</summary>
+      <p>Foreground mining stops when you leave this tab. On desktop you can select a background session before you start. The time limit includes time spent here and in other tabs. Keep this tab open. Your browser may slow or suspend the work. Once a session ends, you need to start a new one yourself.</p>
+    </details>
+    <details>
       <summary>What happens when I stop?</summary>
-      <p>Stop ends all workers and closes the pool connection. Leaving this tab, closing the page or losing the connection also ends the session. A share already submitted might still be counted. The CPU settings target a fraction of each worker’s time. Actual use varies by device.</p>
+      <p>Stop ends all workers and closes the pool connection. Closing or reloading the page, losing the connection or a browser freeze also ends the session. A share already submitted might still count. The CPU settings target a fraction of each worker’s time. Actual use varies by device.</p>
     </details>
   </section>
 </main>

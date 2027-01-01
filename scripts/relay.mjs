@@ -1,11 +1,17 @@
 import { createConnection } from 'node:net';
 import { WebSocketServer } from 'ws';
 import { host } from './fixture.mjs';
+import { desktop } from '../web/defaults.js';
+import { FOREGROUND_MINUTES, protocolMinutes, startLimit, remainingMs } from '../web/limits.js';
 
 const MAX = 65535;
 export function allowed(req, origin) {
+  const minutes = protocolMinutes(req.headers['sec-websocket-protocol']);
+  if (!minutes) return false;
+  if (minutes !== FOREGROUND_MINUTES &&
+      (!desktop({userAgent:req.headers['user-agent']}) || req.headers['sec-ch-ua-mobile'] === '?1')) return false;
   return req.method === 'GET' && req.url === '/sv2' && req.headers.origin === origin
-    && 'http://' + req.headers.host === origin && !req.headers['sec-websocket-protocol'];
+    && 'http://' + req.headers.host === origin;
 }
 
 // The local launcher supplies the only possible destination. The relay
@@ -16,7 +22,8 @@ export function relay(server, port, origin) {
     if (!allowed(req, origin) || wss.clients.size >= 4) return socket.destroy();
     wss.handleUpgrade(req, socket, head, ws => {
       const pool = createConnection({ host, port });
-      const expires = setTimeout(stop, 70_000);
+      const limit = startLimit(protocolMinutes(ws.protocol || undefined));
+      const expires = setTimeout(stop, remainingMs(limit));
       let buf = Buffer.alloc(0);
       let since = Date.now();
       let messages = 0;
@@ -31,6 +38,7 @@ export function relay(server, port, origin) {
         stream.once('close', stop);
       }
       ws.on('message', (packet, binary) => {
+        if (!remainingMs(limit)) return stop();
         if (Date.now() - since > 1000) { since = Date.now(); messages = 0; }
         if (!binary || ++messages > 20 || packet.length < 1 || packet.length > MAX ||
             pool.writableLength > MAX) return stop();
@@ -39,6 +47,7 @@ export function relay(server, port, origin) {
         pool.write(Buffer.concat([prefix, packet]));
       });
       pool.on('data', data => {
+        if (!remainingMs(limit)) return stop();
         buf = Buffer.concat([buf, data]);
         while (buf.length >= 3) {
           const size = buf.readUIntLE(0, 3);
