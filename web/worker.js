@@ -1,8 +1,14 @@
 // This worker gets only a regtest job. It has no wallet or network session.
+import { remainingMs, requiresFocus, workerLimit } from './limits.js';
 import init, { WorkerJob } from './pkg/dinero_web_miner.js';
 
 let lease = 0;
-let until = 0;
+let limit;
+function renew() {
+  // Background timers can be throttled. Fresh authenticated jobs also
+  // confirm the page is attached. Neither event moves the session deadline.
+  lease = performance.now() + (requiresFocus(limit) ? 2000 : 12_000);
+}
 let index, count, duty;
 let job, serial;
 let reported = 0;
@@ -18,7 +24,7 @@ function finish() {
   close();
 }
 function live() {
-  if (Date.now() >= until || performance.now() >= lease) finish();
+  if (!remainingMs(limit) || performance.now() >= lease) finish();
   return !done;
 }
 function report(nonce) {
@@ -64,18 +70,23 @@ function tick() {
 
 onmessage = ({ data }) => {
   if (done) return;
-  if (data.type === 'visible' && until) lease = performance.now() + 2000;
-  if (data.type === 'task') {
-    if (!loaded) queued = data;
-    else if (live()) replace(data);
+  if (data.type === 'pulse' || data.type === 'task') {
+    if (!limit || !live()) return;
+    renew();
+    if (data.type === 'task') {
+      if (!loaded) queued = data;
+      else replace(data);
+    }
+    return;
   }
-  if (data.type !== 'start' || until) return;
+  if (data.type !== 'start' || limit) return;
   if (location.hostname !== '127.0.0.1' || ![0.25, 0.5].includes(data.duty) ||
     ![1,2].includes(data.count) || !Number.isInteger(data.index) ||
-    data.index < 0 || data.index >= data.count || !Number.isFinite(data.until)) return finish();
+    data.index < 0 || data.index >= data.count) return finish();
   ({ index, count, duty } = data);
-  until = Math.min(data.until, Date.now() + 60_000);
-  lease = performance.now() + 2000;
+  try { limit = workerLimit(data.limit); } catch { return finish(); }
+  renew();
+  if (!live()) return;
   init().then(() => {
     if (!live()) return;
     loaded = true;

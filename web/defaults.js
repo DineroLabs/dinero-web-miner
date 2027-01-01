@@ -1,7 +1,13 @@
-// Browsers expose an approximate processor count. Stay conservative when
-// the hint is unavailable or points to a handheld device.
+function handheld(device) {
+  return device.userAgentData?.mobile || /Android|iPhone|iPod|iPad|Mobile|Tablet/i.test(device.userAgent) ||
+    (/Macintosh/i.test(device.userAgent) && device.maxTouchPoints > 1);
+}
+
+// Use desktop hints only to offer the choice. Unknown devices stay foreground-only.
+export function desktop(device) {
+  return !handheld(device) && /Macintosh|Windows NT|X11|CrOS|Linux/i.test(device.userAgent);
+}
+
 export function defaultWorkers(device) {
-  if (device.userAgentData?.mobile || /Android|iPhone|iPod|iPad|Mobile/i.test(device.userAgent) ||
-      (/Macintosh/i.test(device.userAgent) && device.maxTouchPoints > 1)) return 1;
-  return device.hardwareConcurrency >= 4 ? 2 : 1;
+  return !handheld(device) && device.hardwareConcurrency >= 4 ? 2 : 1;
 }

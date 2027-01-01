@@ -2,7 +2,14 @@
 
 Mine a block on a **local test chain** in a web browser. This developer preview connects a WebAssembly client to a real Dinero Stratum V2 pool and node on your computer. It cannot earn or send real DIN.
 
-The page offers a disposable reward address and runs for at most 60 seconds. Desktops reporting at least four logical processors default to two threads. Phones, tablets, smaller devices and browsers without a CPU hint default to one. You can select one or two before starting. Both workers use one connection to the pool and the same reward address. You choose the CPU setting, confirm permission and press **Start test mining**. Stop, loss of focus, hiding the page or loss of the connection ends the session. Returning to the page requires a new confirmation. There is no background service, automatic restart or wallet sign-in.
+The page offers a disposable reward address. Desktops reporting at least four logical processors default to two threads. Phones, tablets, smaller devices and browsers without a CPU hint default to one. You can select one or two before starting. Both workers use one connection to the pool and the same reward address.
+
+## Choose a session
+
+- **Foreground only** is the default. It lasts up to one minute and stops when the tab loses focus or becomes hidden. Phones, tablets and unrecognized browsers only get this mode.
+- **Background** is optional on desktop. Choose **5, 15 or 30 minutes** or **1 hour** under **Session**, confirm permission and press **Start background mining**. Keep the tab open. The countdown starts when you press Start and includes time in the foreground. Switching tabs never adds time. Check the tab title for time remaining.
+
+Return to the tab and press **Stop mining** to finish early. Closing or reloading the tab, losing the pool connection or a browser freeze also ends the session. Browsers can [slow or suspend hidden tabs](https://developer.chrome.com/docs/web-platform/page-lifecycle-api). The duration is a maximum. Every session ends with the foreground default and permission unchecked. Mining never restarts automatically.
 
 ## Try it locally
 
@@ -40,7 +47,7 @@ The launcher prepares 25 local regtest blocks as in the [SV2 shared split test](
 - **Address** accepts a checksummed `rdin1p…` test destination. A Standard `din1p…` address can be checked locally but cannot start mining. Never enter seed words or private keys.
 - **Hashrate** measures attempts per elapsed second over up to five seconds, including time waiting for jobs. Light and Balanced target about 25% and 50% of **each** worker’s time. With two workers on Light, the combined target is roughly half of one logical processor over time. Browser scheduling, energy management and available work affect the actual total.
 - **Accepted** counts matching pool acknowledgements. A share is a record of work. A block’s payout list is prepared before the work on that block.
-- **Latest test payment** shows the most recent matching coinbase output observed during the session. The test page samples the chain tip. It can miss blocks, and the display does not establish maturity or spendable funds. The test pool uses a 10% fee. Results on this intentionally easy chain cannot predict real payouts.
+- **Latest test payment** shows the most recent matching coinbase output observed during the session. The test page samples the chain tip while visible. It can miss blocks, and the display does not establish maturity or spendable funds. The test pool uses a 10% fee. Results on this intentionally easy chain cannot predict real payouts.
 
 ## Reproduce the payout test
 
