@@ -29,7 +29,9 @@ export DINEROD_BIN="/absolute/path/to/your/regtest-capable/dinerod"
 npm start
 ```
 
-Open the loopback URL printed in the terminal. Choose **Use test address**, select a power level, check the permission box and start. Ctrl-C shuts down the lab and removes its temporary chain, test wallet, pool identity and share journal. A fresh run creates new ones. Do not expose this development server to a network.
+On a prepared Mac, double-click **Preview.command** instead of running `npm start`. It opens the local page in your default browser. The launcher reads the two environment variables above or uses trusted local binaries named `output/bin/dinerod` and `output/bin/dinero-sv2-pool`. No binaries are included in Git. To verify the launcher without opening a browser run `./Preview.command --no-open`.
+
+When using `npm start`, open the loopback URL printed in the terminal. Choose **Use test address**, select a power level, check the permission box and start. Ctrl-C shuts down the lab and removes its temporary chain, test wallet, pool identity and share journal. A fresh run creates new ones. Do not expose this development server to a network.
 
 The launcher prepares 25 local regtest blocks as in the [SV2 shared split test](https://github.com/DineroLabs/dinero-sv2/blob/dcf251d0bc0858dd73b38a7e1e1d578437e392ee/crates/dinero-sv2-pool/tests/shared_split_e2e.rs). Opening the page starts no browser work. The launcher chooses ephemeral loopback ports. There is no option to supply a remote server, RPC method or pool port to the page.
 

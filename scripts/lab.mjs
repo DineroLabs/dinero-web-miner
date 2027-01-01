@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { fixture, host } from './fixture.mjs';
@@ -73,6 +74,11 @@ try {
     origin = 'http://' + host + ':' + server.address().port;
     stopRelay = relay(server, lab.poolPort, origin);
     console.log('Disposable Dinero regtest • no real DIN • Ctrl-C to close\n' + origin);
+    if (process.platform === 'darwin' && process.argv.includes('--open')) {
+      execFile('/usr/bin/open', [origin], err => {
+        if (err) console.error('Open the loopback address above in your browser.');
+      });
+    }
   }
 } catch (error) {
   await finish(true);
