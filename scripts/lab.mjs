@@ -8,6 +8,8 @@ import { observer } from './blocks.mjs';
 process.umask(0o077);
 const files = new Map([
   ['/', 'text/html; charset=utf-8'], ['/style.css', 'text/css'],
+  ['/dinero.svg', 'image/svg+xml'],
+  ['/defaults.js', 'text/javascript'], ['/session.js', 'text/javascript'],
   ['/app.js', 'text/javascript'], ['/worker.js', 'text/javascript'],
   ['/pkg/dinero_web_miner.js', 'text/javascript'],
   ['/pkg/dinero_web_miner_bg.wasm', 'application/wasm']
@@ -26,7 +28,7 @@ const server = createServer(async (req, res) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', [
     "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'",
-    "worker-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
+    "img-src 'self'", "worker-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
     "connect-src 'self' " + origin.replace('http:', 'ws:') + '/sv2'
   ].join('; '));
   try {

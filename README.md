@@ -2,7 +2,7 @@
 
 Mine a block on a **local test chain** in a web browser. This developer preview connects a WebAssembly client to a real Dinero Stratum V2 pool and node on your computer. It cannot earn or send real DIN.
 
-The page offers a disposable reward address and runs one worker for at most 60 seconds. You choose the CPU setting, confirm permission and press **Start test mining**. Stop, loss of focus, hiding the page or loss of the connection ends the session. Returning to the page requires a new confirmation. There is no background service, automatic restart or wallet sign-in.
+The page offers a disposable reward address and runs for at most 60 seconds. Desktops reporting at least four logical processors default to two threads. Phones, tablets, smaller devices and browsers without a CPU hint default to one. You can select one or two before starting. Both workers use one connection to the pool and the same reward address. You choose the CPU setting, confirm permission and press **Start test mining**. Stop, loss of focus, hiding the page or loss of the connection ends the session. Returning to the page requires a new confirmation. There is no background service, automatic restart or wallet sign-in.
 
 ## Try it locally
 
@@ -36,7 +36,7 @@ The launcher prepares 25 local regtest blocks as in the [SV2 shared split test](
 ## What to look for
 
 - **Address** accepts a checksummed `rdin1p…` test destination. A Standard `din1p…` address can be checked locally but cannot start mining. Never enter seed words or private keys.
-- **Hashrate** measures attempts per elapsed second over up to five seconds, including time waiting for jobs. Light and Balanced target about 25% and 50% of one worker’s time. These are scheduling targets, not operating system quotas.
+- **Hashrate** measures attempts per elapsed second over up to five seconds, including time waiting for jobs. Light and Balanced target about 25% and 50% of **each** worker’s time. With two workers on Light, the combined target is roughly half of one logical processor over time. Browser scheduling, energy management and available work affect the actual total.
 - **Accepted** counts matching pool acknowledgements. A share is a record of work. A block’s payout list is prepared before the work on that block.
 - **Latest test payment** shows the most recent matching coinbase output observed during the session. The test page samples the chain tip. It can miss blocks, and the display does not establish maturity or spendable funds. The test pool uses a 10% fee. Results on this intentionally easy chain cannot predict real payouts.
 

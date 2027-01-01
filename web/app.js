@@ -1,3 +1,5 @@
+import { defaultWorkers } from './defaults.js';
+import { openSession } from './session.js';
 import init, { address_kind, destination } from './pkg/dinero_web_miner.js';
 
 const el = id => document.getElementById(id);
@@ -8,6 +10,12 @@ const sample = el('sample');
 let pool;
 let active;
 let previousAddress;
+const threads = el('threads');
+threads.value = String(defaultWorkers(navigator));
+threads.addEventListener('change', () => {
+  consent.checked = false;
+  validate();
+});
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
 
 function hint(message, kind = '') {
@@ -78,14 +86,15 @@ el('effort').addEventListener('change', () => {
 function stop(reason) {
   const run = active;
   if (!run) return;
+  if (reason === 'Complete') el('time').textContent = '00:00';
   active = null;
   clearInterval(run.clock);
-  run.worker.terminate();
+  run.session?.close();
   run.observation?.abort();
   status(reason);
   setRate(0);
   el('job').textContent = '—';
-  el('effort').disabled = address.readOnly = sample.disabled = false;
+  el('effort').disabled = threads.disabled = address.readOnly = sample.disabled = false;
   consent.checked = false;
   toggle.classList.remove('running');
   toggle.textContent = 'Start test mining';
@@ -129,7 +138,8 @@ function pulse(run) {
     return stop('Complete');
   }
   if (remaining < 60) el('time').textContent = '00:' + String(remaining).padStart(2, '0');
-  run.worker.postMessage({ type: 'visible' });
+  run.session.pulse();
+  if (active !== run) return;
   const now = performance.now();
   if (now - run.at >= 995) {
     run.samples.push({ at: now, count: run.attempts });
@@ -152,22 +162,20 @@ function start() {
   const to = address.value.trim().toLowerCase();
   const duty = Number(document.querySelector('input[name=effort]:checked').value);
   const script = hex(destination(to));
-  const worker = new Worker('/worker.js', { type: 'module' });
-  const run = active = { worker, script, until: Date.now() + 60_000, end: performance.now() + 60_000,
+  const count = Number(threads.value);
+  const run = active = { script, until: Date.now() + 60_000, end: performance.now() + 60_000,
     at: performance.now(), attempts: 0, accepted: 0, rates: [0],
     samples: [{ at: performance.now(), count: 0 }] };
   address.value = previousAddress = to;
   clearStats();
   status('Connecting', 'wait');
-  el('effort').disabled = address.readOnly = sample.disabled = consent.disabled = true;
+  el('effort').disabled = threads.disabled = address.readOnly = sample.disabled = consent.disabled = true;
   toggle.classList.add('running');
   toggle.textContent = 'Stop mining';
   el('note').textContent = 'Mining stops when this tab loses focus.';
-  worker.onmessage = ({ data }) => {
+  run.session = openSession({address:to, duty, count, pin:pool.pin, until:run.until}, data => {
     if (run !== active) return;
     if (document.hidden || !document.hasFocus()) return stop('Paused');
-    if (data.type === 'end') return stop(data.reason);
-    if (data.type !== 'sample') return;
     run.attempts = data.attempts;
     run.accepted = data.accepted;
     if (data.ready && !run.firstHeight) run.firstHeight = data.height;
@@ -176,10 +184,8 @@ function start() {
     el('job').textContent = data.height || '—';
     if (data.ready) status('Mining', 'mine');
     else status(data.pending ? 'Submitting' : 'Waiting for job', 'wait');
-  };
-  worker.onerror = () => { if (active === run) stop('Worker stopped'); };
+  }, stop);
   run.clock = setInterval(() => pulse(run), 250);
-  worker.postMessage({ type: 'start', address: to, duty, pin: pool.pin, until: run.until });
 }
 
 toggle.addEventListener('click', event => {

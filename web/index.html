@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Browser miner · Dinero Labs</title>
+  <link rel="icon" href="/dinero.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -11,10 +12,7 @@
 <header>
   <div class="wrap nav">
     <div class="brand">
-      <svg viewBox="0 0 48 48" width="35" height="35" aria-hidden="true" fill="none" stroke="#ff993d" stroke-linejoin="round" stroke-linecap="round">
-        <path stroke-width="5.4" d="M12 8H20C29 8 36 15 36 24S29 40 20 40H12Z"/>
-        <path stroke-width="3" d="M19.5 2.5V45.5M25.5 2.5V45.5"/>
-      </svg>
+      <img src="/dinero.svg" width="35" height="35" alt="">
       Dinero Labs
     </div>
     <a href="https://github.com/DineroLabs/dinero-web-miner" target="_blank" rel="noopener noreferrer">Source code <span aria-hidden="true">↗</span></a>
@@ -34,8 +32,15 @@
       <textarea rows="2" id="address" autocomplete="off" autocapitalize="none" spellcheck="false"
         maxlength="96" placeholder="rdin1p…" aria-describedby="hint"></textarea>
       <p id="hint" class="small" role="status">Checking local pool…</p>
+      <div class="row thread-row">
+        <label for="threads">CPU threads</label>
+        <select id="threads" autocomplete="off">
+          <option value="1">1 thread</option>
+          <option value="2">2 threads</option>
+        </select>
+      </div>
       <fieldset id="effort">
-        <legend>CPU use <span>One worker</span></legend>
+        <legend>CPU use <span>Per thread</span></legend>
         <div class="levels">
           <label><input type="radio" name="effort" value="0.25" checked><span>Light <b>~25%</b></span></label>
           <label><input type="radio" name="effort" value="0.5"><span>Balanced <b>~50%</b></span></label>
@@ -90,7 +95,7 @@
     </details>
     <details>
       <summary>What happens when I stop?</summary>
-      <p>Stop ends the worker and its pool connection. Leaving this tab, closing the page or losing the connection also ends the session. A share already submitted might still be counted. The CPU settings target a fraction of one worker’s time. Actual use varies by device.</p>
+      <p>Stop ends all workers and closes the pool connection. Leaving this tab, closing the page or losing the connection also ends the session. A share already submitted might still be counted. The CPU settings target a fraction of each worker’s time. Actual use varies by device.</p>
     </details>
   </section>
 </main>

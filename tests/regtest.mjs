@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
-import init, { Miner, destination } from '../web/pkg/dinero_web_miner.js';
+import init, { Miner, WorkerJob, destination } from '../web/pkg/dinero_web_miner.js';
 import { fixture, host } from '../scripts/fixture.mjs';
 import { outputs } from '../scripts/blocks.mjs';
 import { relay } from '../scripts/relay.mjs';
@@ -18,7 +18,9 @@ await init({ module_or_path: await readFile(wasm) });
 async function submitOnce(origin, address, pin, height) {
   const client = new Miner(address, Buffer.from(pin,'hex'));
   const ws = new WebSocket(origin.replace('http:', 'ws:') + '/sv2', { origin });
-  let failure;
+  let failure, assigned;
+  let workers = [];
+  const count = height % 2 ? 1 : 2;
   ws.on('error', e => { failure = e; });
   ws.on('message', packet => {
     try {
@@ -34,8 +36,19 @@ async function submitOnce(origin, address, pin, height) {
       if (failure) throw failure;
       if (ws.readyState !== WebSocket.OPEN) throw Error('Pool disconnected');
       if (client.ready() && client.height() === height) {
-        const packet = client.step();
-        if (packet.length) ws.send(packet);
+        const next = Buffer.from(client.assignment());
+        if (!assigned?.equals(next)) {
+          workers.forEach(worker => worker.free());
+          workers = Array.from({length: count}, (_, i) => new WorkerJob(next, i, count));
+          assigned = next;
+        }
+        for (const worker of workers) {
+          const nonce = worker.step();
+          if (nonce !== undefined) {
+            ws.send(client.submit(nonce));
+            break;
+          }
+        }
       }
       await delay(3);
     }
@@ -43,6 +56,7 @@ async function submitOnce(origin, address, pin, height) {
     assert.equal(client.rejected(), 0);
   } finally {
     ws.terminate();
+    workers.forEach(worker => worker.free());
     client.free();
   }
 }

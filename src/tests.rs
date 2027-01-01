@@ -84,7 +84,7 @@ fn tip(bits: u32) -> Vec<u8> {
     })
 }
 
-fn job(bits: u32) -> Vec<u8> {
+pub(crate) fn job(bits: u32) -> Vec<u8> {
     wire::encode_job_height(
         &NewTemplateDinero {
             template_id: 14,
@@ -105,7 +105,7 @@ fn job(bits: u32) -> Vec<u8> {
 fn only_regtest_work_after_shared_status_and_invalidated_on_new_tip() {
     let mut m = Miner::new(&sample(), &[1; 32]).unwrap();
     m.channel = 4;
-    assert!(m.step().unwrap().is_empty());
+    assert!(m.assignment().is_empty());
     assert!(m.on_work(PREV, &tip(0x1d00ffff)).is_err());
     assert!(m.on_work(JOB, &job(REGTEST_BITS)).is_err());
     m.on_work(PREV, &tip(REGTEST_BITS)).unwrap();
@@ -124,7 +124,7 @@ fn only_regtest_work_after_shared_status_and_invalidated_on_new_tip() {
     assert_eq!(m.height(), 27);
     m.on_work(PREV, &tip(REGTEST_BITS)).unwrap();
     assert!(!m.ready());
-    assert_eq!(m.attempts(), 0);
+    assert!(m.submit(0).is_err());
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! Regtest-only shared mining. The relay transports opaque Noise packets.
-//! Each worker owns one session, one job and at most one unacknowledged share.
+//! One session coordinates the workers and tracks one pending share.
 #![forbid(unsafe_code)]
 
 use dinero_sv2_codec::{self as wire, sv2};
@@ -11,7 +11,9 @@ use snow::{Builder, HandshakeState, TransportState};
 use wasm_bindgen::prelude::*;
 
 mod protocol;
+mod work;
 use protocol::*;
+pub use work::WorkerJob;
 
 type Result<T> = std::result::Result<T, &'static str>;
 const REGTEST_BITS: u32 = 0x207fffff;
@@ -74,8 +76,6 @@ pub struct Miner {
     height: u32,
     sequence: u32,
     pending: bool,
-    nonce: u32,
-    attempts: u32,
     accepted: u32,
     rejected: u32,
 }
@@ -98,8 +98,6 @@ impl Miner {
             height: 0,
             sequence: 0,
             pending: false,
-            nonce: 0,
-            attempts: 0,
             accepted: 0,
             rejected: 0,
         })
@@ -127,15 +125,37 @@ impl Miner {
         self.process(packet).map_err(str::to_owned)
     }
 
-    pub fn step(&mut self) -> std::result::Result<Vec<u8>, String> {
-        self.batch().map_err(str::to_owned)
+    // Only authenticated job data and the target go to workers.
+    pub fn assignment(&self) -> Vec<u8> {
+        let Some(job) = self.job.as_ref().filter(|_| self.ready()) else {
+            return Vec::new();
+        };
+        let mut data = wire::encode_new_template(job).to_vec();
+        data.extend(self.target);
+        data
+    }
+
+    pub fn submit(&mut self, nonce: u32) -> std::result::Result<Vec<u8>, String> {
+        if !self.ready() {
+            return Err("No active job".into());
+        }
+        let job = self.job.as_ref().ok_or(BAD)?;
+        let mut share = work::candidate(job, nonce);
+        if HeaderAssembly::hash(job, &share) >= self.target {
+            return Err("Invalid share".into());
+        }
+        share.channel_id = self.channel;
+        share.sequence_number = self.sequence.checked_add(1).ok_or(BAD)?;
+        self.sequence = share.sequence_number;
+        self.pending = true;
+        // A share on this easy fixture can also win a block. Wait for the next job.
+        self.job = None;
+        self.encrypt(SUBMIT, &wire::encode_submit_shares(&share))
+            .map_err(str::to_owned)
     }
 
     pub fn height(&self) -> u32 {
         self.height
-    }
-    pub fn attempts(&self) -> u32 {
-        self.attempts
     }
     pub fn accepted(&self) -> u32 {
         self.accepted
@@ -242,7 +262,6 @@ impl Miner {
                 {
                     return Err(BAD);
                 }
-                self.nonce = 0;
                 self.height = height.ok_or(BAD)?;
                 self.job = Some(job);
             }
@@ -289,34 +308,6 @@ impl Miner {
             _ => return Err(BAD),
         }
         Ok(())
-    }
-
-    fn batch(&mut self) -> Result<Vec<u8>> {
-        if !self.ready() {
-            return Ok(Vec::new());
-        }
-        let job = self.job.as_ref().ok_or(BAD)?;
-        for _ in 0..2048 {
-            let share = SubmitSharesDinero {
-                channel_id: self.channel,
-                sequence_number: self.sequence.checked_add(1).ok_or(BAD)?,
-                job_id: job.template_id as u32,
-                nonce: self.nonce,
-                timestamp: job.timestamp,
-                version: job.version,
-            };
-            self.nonce = self.nonce.checked_add(1).ok_or("Wait for new job")?;
-            self.attempts = self.attempts.checked_add(1).ok_or("Session limit")?;
-            if HeaderAssembly::hash(job, &share) < self.target {
-                self.sequence = share.sequence_number;
-                self.pending = true;
-                // In this easy regtest profile a submitted share can also win
-                // a block. Wait for a fresh template, even after a stale reply.
-                self.job = None;
-                return self.encrypt(SUBMIT, &wire::encode_submit_shares(&share));
-            }
-        }
-        Ok(Vec::new())
     }
 
     fn encrypt(&mut self, kind: u8, payload: &[u8]) -> Result<Vec<u8>> {
